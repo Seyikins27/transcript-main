@@ -54,7 +54,7 @@ class CourierResource extends Resource
                                    ->required()
                                    ->directory('courier-images')
                                    ->image()
-                                   ->disk('public'),
+                                   ->disk(fn () => portal_storage_disk()),
                         Section::make('Internal Information Details')
                             ->visible(function(Get $get){
                                 if($get('is_internal'))
@@ -101,7 +101,7 @@ class CourierResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('name')->sortable()->searchable(),
-                ImageColumn::make('logo')->disk('public')->imageHeight('50px')->imageWidth('50px'),    
+                ImageColumn::make('logo')->disk(fn () => portal_storage_disk())->imageHeight('50px')->imageWidth('50px'),    
                 TextColumn::make('code')->sortable(),
                 ToggleColumn::make('is_internal')->sortable(),
                 ToggleColumn::make('active')->sortable(),

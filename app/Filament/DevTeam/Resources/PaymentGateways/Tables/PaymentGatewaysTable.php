@@ -20,7 +20,7 @@ class PaymentGatewaysTable
             ->columns([
                 TextColumn::make('name')->sortable(),
                 ImageColumn::make('logo')
-                            ->disk('public')
+                            ->disk(fn () => portal_storage_disk())
                             ->height(50)
                             ->square(false)
                             ->circular(false)

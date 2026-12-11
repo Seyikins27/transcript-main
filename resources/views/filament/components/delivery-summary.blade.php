@@ -54,7 +54,7 @@
                     <div class="courier-mini-brand">
                         <div class="courier-mini-thumb">
                             @if ($courier && !empty($courier->logo))
-                                <img src="{{ Storage::url($courier->logo) }}" 
+                                <img src="{{ portal_storage_url($courier->logo) }}" 
                                     alt="{{ $courier->name ?? 'Courier' }}"
                                     class="courier-mini-img" />
                             @else

@@ -10,6 +10,7 @@ use App\Enums\DeliveryMode;
 use App\Enums\RequestType;
 use App\Enums\RoleEnum;
 use App\Services\BucommsService;
+use App\Services\NotificationDispatcher;
 use Filament\Forms\Form;
 use App\Models\SchoolDetail;
 use Filament\Actions\Action;
@@ -56,7 +57,20 @@ class ViewTranscriptRequest extends ViewRecord implements HasInfolists
                    'approved_by_registrar'=>1
                 ];
                 $record->update($update_data);
-                SendCourierDeliveryNotification::dispatch($record->courier_agent->email,$record->courier_agent->name,$country->name,$destination_state);
+                if ($record->courier_agent) {
+                    SendCourierDeliveryNotification::dispatch($record->courier_agent->email,$record->courier_agent->name,$record->country?->name,$record->state?->name);
+                }
+                if ($record->requester) {
+                    NotificationDispatcher::sendActivity(
+                        $record->requester,
+                        'registrar_approved',
+                        'Transcript Approved by Registrar',
+                        "Your transcript request ({$record->tracking_id}) has been approved by the Registrar and is moving to dispatch.",
+                        route('portal.requests.show', $record),
+                        'View Progress',
+                        ['transcript_request_id' => $record->id]
+                    );
+                }
 
                 Notification::make()
                 ->title('Successful!')
@@ -152,6 +166,17 @@ class ViewTranscriptRequest extends ViewRecord implements HasInfolists
                      'is_handler'=>true
                   ];
                   MessagingModule::create($message_data);
+                  if ($record->requester) {
+                      NotificationDispatcher::sendActivity(
+                          $record->requester,
+                          'handler_message_received',
+                          'New Message from Registry',
+                          "You received a new message regarding transcript request {$record->tracking_id}: {$data['title']}",
+                          route('portal.requests.show', $record) . '#messages',
+                          'Read Message',
+                          ['transcript_request_id' => $record->id]
+                      );
+                  }
                   Notification::make()->title('Message Sent')->success()->send();
             }),
             HeaderAction::make('Final Response')
@@ -198,6 +223,17 @@ class ViewTranscriptRequest extends ViewRecord implements HasInfolists
                         'response'=>$data['response']
                     ];
                     $record->update($update_data);
+                    if ($record->requester) {
+                        NotificationDispatcher::sendActivity(
+                            $record->requester,
+                            'request_completed',
+                            'Transcript Request Completed',
+                            "Your transcript request ({$record->tracking_id}) has been completed and a final response has been posted.",
+                            route('portal.requests.show', $record),
+                            'View Response',
+                            ['transcript_request_id' => $record->id]
+                        );
+                    }
                     Notification::make()->title('Request Completed Successfully')->success()->send();
 
                 })

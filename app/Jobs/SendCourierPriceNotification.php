@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\NotificationSetting;
 use Illuminate\Bus\Queueable;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\CourierPriceNotification;
@@ -32,6 +33,10 @@ class SendCourierPriceNotification implements ShouldQueue
      */
     public function handle(): void
     {
+        if (! NotificationSetting::isEmailEnabled('courier_price_requested')) {
+            return;
+        }
+
         Mail::to($this->courier_agent_email)->send(new CourierPriceNotification($this->courier_agent_name,$this->destination_country,$this->destination_state)); 
     }
 }

@@ -74,11 +74,7 @@ class RequesterVerificationService
             ->get();
 
         foreach ($verifiers as $verifier) {
-            try {
-                $verifier->notify(new NewRequesterSubmittedNotification($requester, $isResubmission));
-            } catch (Throwable $e) {
-                Log::warning('Failed to notify verifier ID ' . $verifier->id . ': ' . $e->getMessage());
-            }
+            NotificationDispatcher::send($verifier, new NewRequesterSubmittedNotification($requester, $isResubmission));
         }
     }
 
@@ -87,19 +83,6 @@ class RequesterVerificationService
         VerificationStatus $status,
         ?string $notes
     ): void {
-        try {
-            $requester->notify(new RequesterVerificationStatusNotification($requester, $status, $notes));
-        } catch (Throwable $e) {
-            Log::warning('Mail channel failed for requester verification notification: ' . $e->getMessage());
-            // Ensure database notification is still persisted if mail transport failed mid-dispatch
-            if ($requester->notifications()->where('type', RequesterVerificationStatusNotification::class)->where('created_at', '>=', now()->subSeconds(5))->doesntExist()) {
-                $notification = new RequesterVerificationStatusNotification($requester, $status, $notes);
-                $requester->notifications()->create([
-                    'id' => (string) \Illuminate\Support\Str::uuid(),
-                    'type' => RequesterVerificationStatusNotification::class,
-                    'data' => $notification->toArray($requester),
-                ]);
-            }
-        }
+        NotificationDispatcher::send($requester, new RequesterVerificationStatusNotification($requester, $status, $notes));
     }
 }

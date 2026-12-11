@@ -88,7 +88,7 @@ class NewsResource extends Resource
                             ->columnSpanFull(),
                         FileUpload::make('featured_image')
                             ->image()
-                            ->disk('public')
+                            ->disk(fn () => portal_storage_disk())
                             ->directory('news-images')
                             ->columnSpanFull(),
                         DateTimePicker::make('published_at')

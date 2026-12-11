@@ -124,4 +124,9 @@ class Requester extends Authenticatable implements FilamentUser
         return $this->hasMany(DeliveryAddress::class);
     }
 
+    public function pushSubscriptions()
+    {
+        return $this->hasMany(PushSubscription::class);
+    }
+
 }

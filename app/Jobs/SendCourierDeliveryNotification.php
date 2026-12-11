@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\NotificationSetting;
 use Illuminate\Bus\Queueable;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Queue\SerializesModels;
@@ -31,6 +32,10 @@ class SendCourierDeliveryNotification implements ShouldQueue
      */
     public function handle(): void
     {
+        if (! NotificationSetting::isEmailEnabled('courier_delivery_assigned')) {
+            return;
+        }
+
         Mail::to($this->courier_agent_email)->send(new CourierDeliveryNotification($this->courier_agent_name,$this->destination_country,$this->destination_state)); 
     }
 }

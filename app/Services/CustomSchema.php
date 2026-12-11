@@ -469,7 +469,7 @@ class CustomSchema
                                         ->mapWithKeys(fn ($g) => [
                                             $g->id => new \Illuminate\Support\HtmlString(
                                                 '<div style="margin-top: 6px;">'
-                                                . ($g->logo ? '<img src="' . Storage::disk('public')->url($g->logo) . '" style="height: 32px; width: auto; object-fit: contain;" />' : '')
+                                                . ($g->logo ? '<img src="' . portal_storage_url($g->logo) . '" style="height: 32px; width: auto; object-fit: contain;" />' : '')
                                                 . '</div>'
                                             )
                                         ])

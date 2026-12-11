@@ -216,6 +216,33 @@
             @endif
         </div>
 
+        <div class="card border-0 shadow-sm rounded-4 bg-white p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h3 class="h6 fw-bold text-navy mb-0"><i class="bi bi-broadcast text-warning me-2"></i>Browser Push Alerts</h3>
+                <span id="pushStatusBadge" class="badge rounded-pill {{ ($pushSubscriptionCount ?? 0) > 0 ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary' }}">
+                    {{ ($pushSubscriptionCount ?? 0) > 0 ? 'Subscribed' : 'Not Enabled' }}
+                </span>
+            </div>
+            <p class="extra-small text-muted mb-3">
+                Receive instant browser push alerts when your record is verified, payments clear, or Registry handlers reply.
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" id="enablePushBtn" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold flex-grow-1">
+                    <i class="bi bi-bell me-1"></i> Enable Push
+                </button>
+                <button type="button" id="disablePushBtn" class="btn btn-sm btn-outline-secondary rounded-pill px-3 d-none">
+                    Disable
+                </button>
+                <form method="POST" action="{{ route('portal.push.test') }}" class="d-inline">
+                    @csrf
+                    <button type="submit" class="btn btn-sm btn-outline-warning text-dark rounded-pill px-3 fw-semibold">
+                        Test Push
+                    </button>
+                </form>
+            </div>
+            <div id="pushFeedback" class="extra-small mt-2 d-none"></div>
+        </div>
+
         <div class="card border-0 shadow-sm rounded-4 bg-white p-4">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h3 class="h6 fw-bold text-navy mb-0"><i class="bi bi-newspaper text-primary me-2"></i>Latest University News</h3>
@@ -235,4 +262,118 @@
         </div>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', async function () {
+    const vapidPublicKey = @json($vapidPublicKey ?? '');
+    const enableBtn = document.getElementById('enablePushBtn');
+    const disableBtn = document.getElementById('disablePushBtn');
+    const statusBadge = document.getElementById('pushStatusBadge');
+    const feedback = document.getElementById('pushFeedback');
+
+    function showFeedback(msg, isError) {
+        feedback.className = 'extra-small mt-2 ' + (isError ? 'text-danger' : 'text-success fw-semibold');
+        feedback.textContent = msg;
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+        const padding = '='.repeat((4 - base64String.length % 4) % 4);
+        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const rawData = window.atob(base64);
+        const outputArray = new Uint8Array(rawData.length);
+        for (let i = 0; i < rawData.length; ++i) {
+            outputArray[i] = rawData.charCodeAt(i);
+        }
+        return outputArray;
+    }
+
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+        enableBtn.disabled = true;
+        statusBadge.textContent = 'Unsupported';
+        return;
+    }
+
+    let swReg = null;
+    try {
+        swReg = await navigator.serviceWorker.register('/sw.js');
+        const existingSub = await swReg.pushManager.getSubscription();
+        if (existingSub) {
+            statusBadge.className = 'badge rounded-pill bg-success-subtle text-success';
+            statusBadge.textContent = 'Active';
+            enableBtn.classList.add('d-none');
+            disableBtn.classList.remove('d-none');
+        }
+    } catch (e) {
+        console.warn('Service worker registration failed:', e);
+    }
+
+    enableBtn.addEventListener('click', async function () {
+        if (!vapidPublicKey) {
+            showFeedback('Push server VAPID keys are not configured yet.', true);
+            return;
+        }
+        try {
+            const permission = await Notification.requestPermission();
+            if (permission !== 'granted') {
+                showFeedback('Browser notification permission was denied.', true);
+                return;
+            }
+            const sub = await swReg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
+            });
+            const json = sub.toJSON();
+            const res = await fetch('{{ route("portal.push.subscribe") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    endpoint: json.endpoint,
+                    keys: json.keys,
+                    contentEncoding: (PushManager.supportedContentEncodings && PushManager.supportedContentEncodings[0]) || 'aes128gcm'
+                })
+            });
+            const data = await res.json();
+            if (data.status) {
+                statusBadge.className = 'badge rounded-pill bg-success-subtle text-success';
+                statusBadge.textContent = 'Active';
+                enableBtn.classList.add('d-none');
+                disableBtn.classList.remove('d-none');
+                showFeedback(data.message, false);
+            }
+        } catch (err) {
+            showFeedback('Could not enable push notifications: ' + err.message, true);
+        }
+    });
+
+    disableBtn.addEventListener('click', async function () {
+        try {
+            const sub = swReg ? await swReg.pushManager.getSubscription() : null;
+            const endpoint = sub ? sub.endpoint : '';
+            if (sub) {
+                await sub.unsubscribe();
+            }
+            await fetch('{{ route("portal.push.unsubscribe") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({ endpoint })
+            });
+            statusBadge.className = 'badge rounded-pill bg-secondary-subtle text-secondary';
+            statusBadge.textContent = 'Not Enabled';
+            disableBtn.classList.add('d-none');
+            enableBtn.classList.remove('d-none');
+            showFeedback('Push notifications disabled for this browser.', false);
+        } catch (err) {
+            showFeedback('Could not unsubscribe: ' + err.message, true);
+        }
+    });
+});
+</script>
 @endsection

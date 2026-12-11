@@ -7,6 +7,7 @@ use App\Http\Controllers\DownloadsController;
 use App\Http\Controllers\RequesterAuthController;
 use App\Http\Controllers\RequesterPortalController;
 use App\Http\Controllers\SocialiteController;
+use App\Http\Controllers\StorageFileController;
 
 Route::get('/', [FrontController::class, 'index'])->name('index');
 Route::get('/news', [FrontController::class, 'news'])->name('news.index');
@@ -46,6 +47,10 @@ Route::prefix('portal')->name('portal.')->middleware('auth:requester')->group(fu
 
     Route::get('/messages', [RequesterPortalController::class, 'messagesIndex'])->name('messages.index');
     Route::post('/requests/{transcriptRequest}/messages', [RequesterPortalController::class, 'sendMessage'])->name('requests.messages.store');
+
+    Route::post('/push/subscribe', [RequesterPortalController::class, 'subscribePush'])->name('push.subscribe');
+    Route::post('/push/unsubscribe', [RequesterPortalController::class, 'unsubscribePush'])->name('push.unsubscribe');
+    Route::post('/push/test', [RequesterPortalController::class, 'testPush'])->name('push.test');
 });
 
 Route::get('/auth/{provider}/redirect', [SocialiteController::class, 'redirect'])->name('socialite.redirect');
@@ -54,3 +59,7 @@ Route::get('/auth/{provider}/callback', [SocialiteController::class, 'callback']
 Route::get('payment/receipt/{id}', [DownloadsController::class, 'receipt'])->name('payment-receipt');
 Route::get('/payment/flw-callback', [PaymentController::class, 'flw_callback'])->name('payment.flw-callback');
 Route::get('/payment/verification/{transRef}', [PaymentController::class, 'verify_transaction'])->name('verify_payment_button');
+
+Route::get('/portal-files/{path}', [StorageFileController::class, 'show'])
+    ->where('path', '.*')
+    ->name('storage.file');

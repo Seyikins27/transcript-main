@@ -6,6 +6,8 @@ use App\Filament\Courier\Resources\CourierPriceResource;
 use App\Filament\DevTeam\Pages\Profile;
 use App\Filament\DevTeam\Widgets\StaffsAvailability;
 use App\Filament\Pages\InternalCommunicationSettings;
+use App\Filament\Pages\NotificationSettings;
+use App\Filament\Pages\SystemEnvironmentSettings;
 use App\Filament\Registry\Resources\ResponseTemplateResource;
 use App\Filament\Resources\CountryResource;
 use App\Filament\Resources\CourierAgentResource;
@@ -54,6 +56,8 @@ class DevTeamPanelProvider extends PanelProvider
             ->pages([
                 Dashboard::class,
                 InternalCommunicationSettings::class,
+                SystemEnvironmentSettings::class,
+                NotificationSettings::class,
             ])
             ->resources([
                 CountryResource::class,

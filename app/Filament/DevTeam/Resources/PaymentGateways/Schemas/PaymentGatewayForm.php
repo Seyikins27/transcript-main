@@ -45,7 +45,7 @@ class PaymentGatewayForm
                                    ->required()
                                    ->directory('courier-images')
                                    ->image()
-                                   ->disk('public'),
+                                   ->disk(fn () => portal_storage_disk()),
                         Toggle::make('test_mode'),
                         Toggle::make('active'),
                 ])->columnSpanFull()->columns(2),

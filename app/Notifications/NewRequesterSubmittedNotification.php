@@ -2,8 +2,10 @@
 
 namespace App\Notifications;
 
+use App\Models\NotificationSetting;
 use App\Models\Requester;
 use Illuminate\Bus\Queueable;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 class NewRequesterSubmittedNotification extends Notification
@@ -20,7 +22,22 @@ class NewRequesterSubmittedNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        return NotificationSetting::channelsFor('requester_registered', false);
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        $category = $this->requester->studentTypeLabel();
+
+        return (new MailMessage)
+            ->subject(($this->isResubmission ? 'Requester Resubmitted' : 'New Requester Awaiting Verification') . ' — Transcript Portal')
+            ->view('mail.portal-activity-notification', [
+                'notifiable' => $notifiable,
+                'title' => $this->isResubmission ? 'Requester Resubmitted for Verification' : 'New Requester Awaiting Verification',
+                'messageText' => "{$this->requester->first_name} {$this->requester->last_name} ({$this->requester->matric_number}, {$category}) submitted their profile for Registrar verification.",
+                'actionUrl' => url('/admin/requester-verifications'),
+                'actionLabel' => 'Review Verification Queue',
+            ]);
     }
 
     /**

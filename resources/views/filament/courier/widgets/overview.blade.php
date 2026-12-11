@@ -75,7 +75,7 @@
                     {{-- Logo Badge with 3D Ring Effect --}}
                     <div class="courier-logo-ring">
                         @if ($courier && !empty($courier->logo))
-                            <img src="{{ Storage::url($courier->logo) }}"
+                            <img src="{{ portal_storage_url($courier->logo) }}"
                                 alt="{{ $courier->name ?? 'Courier Service' }}" class="courier-logo-graphic" />
                         @else
                             <div class="courier-logo-default">

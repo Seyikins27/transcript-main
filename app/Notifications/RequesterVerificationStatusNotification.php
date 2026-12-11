@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Enums\VerificationStatus;
+use App\Models\NotificationSetting;
 use App\Models\Requester;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -25,7 +26,11 @@ class RequesterVerificationStatusNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database', 'mail'];
+        $actionKey = $this->status === VerificationStatus::Verified
+            ? 'requester_verified'
+            : 'requester_rejected';
+
+        return NotificationSetting::channelsFor($actionKey, $notifiable instanceof Requester);
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -70,6 +75,26 @@ class RequesterVerificationStatusNotification extends Notification
                 : 'Your registration record requires attention before verification could be completed.' . ($this->notes ? " Reason: {$this->notes}" : ''),
             'notes' => $this->notes,
             'verified_at' => optional($this->requester->verified_at)->toDateTimeString(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toWebPush(object $notifiable): array
+    {
+        $studentCategory = $this->requester->studentTypeLabel();
+        $isVerified = $this->status === VerificationStatus::Verified;
+
+        return [
+            'title' => $isVerified
+                ? "Verified Bonafide {$studentCategory} Record"
+                : 'Verification Requires Correction',
+            'body' => $isVerified
+                ? "Your record ({$this->requester->matric_number}) has been verified as a bonafide {$studentCategory}."
+                : 'Your registration record requires correction before verification.',
+            'url' => url('/portal'),
+            'tag' => $isVerified ? 'requester_verified' : 'requester_rejected',
         ];
     }
 }

@@ -11,6 +11,7 @@ use App\Models\TranscriptFeePayment;
 use App\Models\TranscriptRequest;
 use App\Services\Contracts\Log as LogPayment;
 use App\Services\Contracts\PaymentGatewayInterface;
+use App\Services\NotificationDispatcher;
 use Carbon\Carbon;
 use Exception;
 use Filament\Notifications\Notification;
@@ -212,11 +213,24 @@ class Flutterwave implements PaymentGatewayInterface
                                         'status' => FeePaymentStatus::Paid->value,
                                       ]);
                 // update transcript request
-                TranscriptRequest::where('id', $verified_transaction['data']['meta']['transcript_request_id'])
-                    ->update([
+                $transcriptRequest = TranscriptRequest::with('requester')->where('id', $verified_transaction['data']['meta']['transcript_request_id'])->first();
+                if ($transcriptRequest) {
+                    $transcriptRequest->update([
                         'payment_status' => true,
                         'amount_paid'=> $verified_transaction['data']['amount'],
                     ]);
+                    if ($transcriptRequest->requester) {
+                        NotificationDispatcher::sendActivity(
+                            $transcriptRequest->requester,
+                            'payment_confirmed',
+                            'Transcript Payment Confirmed',
+                            "Your payment for transcript request {$transcriptRequest->tracking_id} has been verified successfully.",
+                            route('portal.requests.show', $transcriptRequest),
+                            'Track Request',
+                            ['transcript_request_id' => $transcriptRequest->id]
+                        );
+                    }
+                }
                 $history->update([
                     'status' => true,
                 ]);

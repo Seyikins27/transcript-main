@@ -13,7 +13,7 @@
             <div class="col-lg-8">
                 <article class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
                     @if($article->featured_image)
-                        <img src="{{ Storage::disk('public')->url($article->featured_image) }}" class="w-100 object-fit-cover" style="max-height: 400px;" alt="{{ $article->title }}">
+                        <img src="{{ portal_storage_url($article->featured_image) }}" class="w-100 object-fit-cover" style="max-height: 400px;" alt="{{ $article->title }}">
                     @endif
                     <div class="card-body p-4 p-lg-5">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-3">

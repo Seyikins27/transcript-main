@@ -57,4 +57,10 @@ return [
         'status_cache_ttl' => (int) env('BUCOMMS_STATUS_CACHE_TTL', 30),
     ],
 
+    'webpush' => [
+        'vapid_public_key' => env('VAPID_PUBLIC_KEY'),
+        'vapid_private_key' => env('VAPID_PRIVATE_KEY'),
+        'vapid_subject' => env('VAPID_SUBJECT', env('APP_URL', 'mailto:info@babcock.edu.ng')),
+    ],
+
 ];

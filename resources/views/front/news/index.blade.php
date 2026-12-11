@@ -44,7 +44,7 @@
                 <div class="row g-0 align-items-center">
                     <div class="col-lg-5">
                         @if($featured->featured_image)
-                            <img src="{{ Storage::disk('public')->url($featured->featured_image) }}" class="img-fluid w-100 h-100 object-fit-cover" style="min-height: 280px; max-height: 360px;" alt="{{ $featured->title }}">
+                            <img src="{{ portal_storage_url($featured->featured_image) }}" class="img-fluid w-100 h-100 object-fit-cover" style="min-height: 280px; max-height: 360px;" alt="{{ $featured->title }}">
                         @else
                             <div class="d-flex align-items-center justify-content-center text-white" style="min-height: 280px; background: linear-gradient(135deg, #002B5C 0%, #0A3A75 100%);">
                                 <div class="text-center p-4">
@@ -77,7 +77,7 @@
                 <div class="col-md-6 col-lg-4">
                     <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden bg-white">
                         @if($article->featured_image)
-                            <img src="{{ Storage::disk('public')->url($article->featured_image) }}" class="card-img-top object-fit-cover" style="height: 190px;" alt="{{ $article->title }}">
+                            <img src="{{ portal_storage_url($article->featured_image) }}" class="card-img-top object-fit-cover" style="height: 190px;" alt="{{ $article->title }}">
                         @else
                             <div class="d-flex align-items-center justify-content-between px-4 py-3 text-white" style="background: linear-gradient(135deg, #002B5C 0%, #004282 100%);">
                                 <span class="small fw-semibold text-warning">{{ $article->category }}</span>

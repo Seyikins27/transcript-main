@@ -21,6 +21,7 @@ use App\Models\PaymentType;
 use App\Models\ProfessionalDetail;
 use App\Models\ProfessionCategory;
 use App\Models\Program;
+use App\Models\PushSubscription;
 use App\Models\Requester;
 use App\Models\SchoolDetail;
 use App\Models\ShippingType;
@@ -29,7 +30,9 @@ use App\Models\TranscriptFeePayment;
 use App\Models\TranscriptRequest;
 use App\Models\TranscriptType;
 use App\Models\User;
+use App\Notifications\Channels\WebPushChannel;
 use App\Services\BucommsService;
+use App\Services\NotificationDispatcher;
 use App\Services\Payments\Flutterwave;
 use App\Services\RequesterVerificationService;
 use App\Services\TranscriptBillingService;
@@ -86,8 +89,25 @@ class RequesterPortalController extends Controller
         $recentRequests = $requests->take(5);
         $notifications = $requester->notifications()->latest()->limit(8)->get();
         $latestNews = News::published()->orderByDesc('published_at')->limit(3)->get();
+        $pushSubscriptionCount = $requester->pushSubscriptions()->count();
+        $vapidPublicKey = (string) config('services.webpush.vapid_public_key', '');
+        if ($vapidPublicKey === '') {
+            try {
+                $vapidPublicKey = WebPushChannel::ensureVapidKeys()['publicKey'] ?? '';
+            } catch (Throwable) {
+                $vapidPublicKey = '';
+            }
+        }
 
-        return view('portal.dashboard', compact('requester', 'stats', 'recentRequests', 'notifications', 'latestNews'));
+        return view('portal.dashboard', compact(
+            'requester',
+            'stats',
+            'recentRequests',
+            'notifications',
+            'latestNews',
+            'pushSubscriptionCount',
+            'vapidPublicKey'
+        ));
     }
 
     public function markNotificationRead(string $id): RedirectResponse
@@ -591,6 +611,28 @@ class RequesterPortalController extends Controller
             'status' => 0,
         ]);
 
+        NotificationDispatcher::sendActivity(
+            $requester,
+            'transcript_request_submitted',
+            'Transcript Request Created',
+            "Your transcript request ({$transcriptRequest->tracking_id}) has been submitted.",
+            route('portal.requests.show', $transcriptRequest),
+            'View Request',
+            ['transcript_request_id' => $transcriptRequest->id]
+        );
+
+        if ($handlerId && ($assignedHandler = User::find($handlerId))) {
+            NotificationDispatcher::sendActivity(
+                $assignedHandler,
+                'transcript_request_submitted',
+                'New Transcript Request Assigned',
+                "Transcript request {$transcriptRequest->tracking_id} from {$requester->first_name} {$requester->last_name} has been assigned to you.",
+                url('/registry/transcript-requests/' . $transcriptRequest->id . '/view'),
+                'Open Request',
+                ['transcript_request_id' => $transcriptRequest->id]
+            );
+        }
+
         if ($request->input('submit_action') === 'pay_now' && ! empty($validated['provider_id'])) {
             return $this->initiateGatewayPayment($transcriptRequest, (int) $validated['provider_id'], $feeData);
         }
@@ -804,7 +846,87 @@ class RequesterPortalController extends Controller
             'is_handler' => false,
         ]);
 
+        if ($transcriptRequest->handler && ($assignedHandler = User::find($transcriptRequest->handler))) {
+            NotificationDispatcher::sendActivity(
+                $assignedHandler,
+                'requester_message_received',
+                'New Message from Requester',
+                "{$requester->first_name} {$requester->last_name} sent a message on request {$transcriptRequest->tracking_id}: {$validated['title']}",
+                url('/registry/transcript-requests/' . $transcriptRequest->id . '/view'),
+                'View Correspondence',
+                ['transcript_request_id' => $transcriptRequest->id]
+            );
+        }
+
         return back()->with('success', 'Your message has been sent to the Registry handler.');
+    }
+
+    public function subscribePush(Request $request): JsonResponse
+    {
+        $requester = $this->requester();
+
+        $validated = $request->validate([
+            'endpoint' => ['required', 'url', 'max:2000'],
+            'keys.p256dh' => ['required', 'string', 'max:500'],
+            'keys.auth' => ['required', 'string', 'max:500'],
+            'contentEncoding' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $hash = hash('sha256', $validated['endpoint']);
+
+        PushSubscription::updateOrCreate(
+            ['endpoint_hash' => $hash],
+            [
+                'requester_id' => $requester->id,
+                'endpoint' => $validated['endpoint'],
+                'public_key' => $validated['keys']['p256dh'],
+                'auth_token' => $validated['keys']['auth'],
+                'content_encoding' => $validated['contentEncoding'] ?? 'aes128gcm',
+                'user_agent' => substr((string) $request->userAgent(), 0, 250),
+            ]
+        );
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Push notifications enabled for this browser.',
+        ]);
+    }
+
+    public function unsubscribePush(Request $request): JsonResponse
+    {
+        $requester = $this->requester();
+        $endpoint = trim((string) $request->input('endpoint', ''));
+
+        if ($endpoint !== '') {
+            $requester->pushSubscriptions()->where('endpoint_hash', hash('sha256', $endpoint))->delete();
+        } else {
+            $requester->pushSubscriptions()->delete();
+        }
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Push notifications disabled.',
+        ]);
+    }
+
+    public function testPush(): RedirectResponse
+    {
+        $requester = $this->requester();
+
+        if ($requester->pushSubscriptions()->count() === 0) {
+            return back()->with('error', 'Please enable browser push notifications first before sending a test push.');
+        }
+
+        NotificationDispatcher::sendActivity(
+            $requester,
+            'transcript_request_submitted',
+            'Test Push Notification',
+            'Push notifications are active on your Babcock University Transcript Portal.',
+            route('portal.dashboard'),
+            'Open Portal'
+        );
+
+        return back()->with('success', 'Test push notification dispatched to your subscribed browser(s).');
     }
 
     protected function assignHandlerId(): ?int

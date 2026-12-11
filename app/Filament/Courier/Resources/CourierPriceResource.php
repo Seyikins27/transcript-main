@@ -98,7 +98,7 @@ class CourierPriceResource extends Resource
                         $courierName = e($courier->name ?? 'Courier Partner');
 
                         if ($courier && !empty($courier->logo)) {
-                            $logoUrl = Storage::url($courier->logo);
+                            $logoUrl = portal_storage_url($courier->logo);
                             $logoHtml = "<img src='{$logoUrl}' alt='{$courierName}' class='cs-logo-img' />";
                         } else {
                             $logoHtml = "
