@@ -1,0 +1,1 @@
+<p>{{$name}} Has requested for a Full Transcript, matric {{$matric}} please consider the request.</p>

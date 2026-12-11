@@ -1,0 +1,1 @@
+<p style="background:#048b62;padding:5px;text-align:center;border-radius:6px;color:#ffff">UMIS Check Successful!, Proceed with Sign-up</p>
